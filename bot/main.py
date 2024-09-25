@@ -30,7 +30,7 @@ app = web.Application()
 
 
 log.info('Loading OCR model')
-reader = easyocr.Reader(['ru', 'en'])
+reader = easyocr.Reader(['uk', 'en', 'ru'])
 log.info('OCR Model loaded')
 
 
