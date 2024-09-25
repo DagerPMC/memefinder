@@ -1,0 +1,55 @@
+version: '3.7'
+
+services:
+  base: &bot-dev
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: dev
+    volumes:
+      - .:/app
+    image: 'memefinder-bot'
+    environment:
+      CONFIG: ./config/local.yaml
+
+  bot:
+    <<: *bot-dev
+    ports:
+      - "8080:8080"
+    container_name: memefinder-bot
+    command: python3 -m bot.main
+    tty: true
+    depends_on:
+      - postgres
+
+  postgres:
+    container_name: bot-postgres
+    image: postgres:15
+    volumes:
+      - postgres_local_data:/var/lib/postgresql/data/
+    ports:
+      - "8081:5432"
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin
+      - POSTGRES_DB=game
+
+  tools:
+    <<: *bot-dev
+    command: bash -c "flake8 ./bot && mypy ./bot && isort ./bot"
+
+  ipython:
+    <<: *bot-dev
+    volumes:
+      - .:/app
+      - ipython_data_local:/root/.ipython/profile_default
+      - ./ipython_config.py:/root/.ipython/profile_default/
+    command: ipython -i -m bot
+    depends_on:
+      - postgres
+
+
+
+volumes:
+  postgres_local_data: {}
+  ipython_data_local: {}

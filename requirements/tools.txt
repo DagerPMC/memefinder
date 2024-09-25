@@ -1,0 +1,8 @@
+typing-extensions==4.12.2
+flake8==6.1.0
+mypy==1.11.2
+mypy-extensions==1.0.0
+isort==5.13.2
+types-PyYAML==6.0.12.2
+ipython==8.27.0
+ipykernel==6.16.0
