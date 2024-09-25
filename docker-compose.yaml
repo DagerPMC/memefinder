@@ -21,6 +21,13 @@ services:
     tty: true
     depends_on:
       - postgres
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['0']
+              capabilities: [gpu, utility, compute] # CUDA
 
   postgres:
     container_name: memefinder-bot-postgres

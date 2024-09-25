@@ -6,6 +6,10 @@ RUN apt-get install -y --no-install-recommends build-essential gcc
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
+RUN pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir --upgrade easyocr==1.7.2
+
 COPY requirements/prod.txt .
 
 RUN pip install --no-cache-dir --upgrade pip \
@@ -15,11 +19,7 @@ FROM python:3.11.4-slim AS base
 
 COPY --from=compile-base /opt/venv /opt/venv
 RUN apt-get update
-RUN apt-get install -y tesseract-ocr
-RUN apt-get install -y tesseract-ocr-osd
-RUN apt-get install -y libtesseract-dev
 RUN apt-get install -y ffmpeg libsm6 libxext6
-
 ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
