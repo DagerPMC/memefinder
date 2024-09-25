@@ -17,13 +17,13 @@ services:
     ports:
       - "8080:8080"
     container_name: memefinder-bot
-    command: python3 -m bot.main
+    command: watchfiles "python3 -m bot.main" bot
     tty: true
     depends_on:
       - postgres
 
   postgres:
-    container_name: bot-postgres
+    container_name: memefinder-bot-postgres
     image: postgres:15
     volumes:
       - postgres_local_data:/var/lib/postgresql/data/

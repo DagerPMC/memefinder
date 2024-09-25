@@ -5,6 +5,7 @@ from aiogram import (
     Bot,
     Dispatcher
 )
+from aiogram.client.default import DefaultBotProperties
 from aiohttp import web
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.webhook.aiohttp_server import (
@@ -34,7 +35,7 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
 
 def main() -> None:
     session = AiohttpSession()
-    bot = Bot(token=Config.c.token, session=session, parse_mode='HTML')
+    bot = Bot(token=Config.c.token, session=session, default=DefaultBotProperties(parse_mode='HTML'))
     dp = Dispatcher()
     dp.startup.register(on_startup)
     dp.include_router(router)

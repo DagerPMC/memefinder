@@ -6,3 +6,4 @@ isort==5.13.2
 types-PyYAML==6.0.12.2
 ipython==8.27.0
 ipykernel==6.16.0
+watchfiles==0.24.0

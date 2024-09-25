@@ -31,6 +31,6 @@ def init_config() -> None:
     with open(config_path) as stream:
         config_content = yaml.safe_load(stream)
 
-    Config.c = Settings.validate_model(config_content)
+    Config.c = Settings.model_validate(config_content)
 
     assert Config is not None
