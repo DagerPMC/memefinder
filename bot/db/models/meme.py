@@ -44,14 +44,14 @@ class Meme(Base, CreatedUpdatedAtMixin):
     ocr: Mapped[str]
     image_to_text: Mapped[str]
 
-    chat: Mapped['Chat'] = relationship()
+    storage: Mapped['Chat'] = relationship()
 
     memegroups: Mapped[list['MemeGroup']] = relationship(
         secondary='memegroup__meme'
     )
 
-    @lazy(chat)
-    async def get_chat(self) -> 'Chat': pass
+    @lazy(storage)
+    async def get_storage(self) -> 'Chat': pass
 
     @lazy(memegroups)
     async def get_memegroups(self) -> list['MemeGroup']: pass

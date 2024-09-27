@@ -55,15 +55,15 @@ async def consume_meme(message: Message, reader: easyocr.Reader) -> None:
     )[0]["generated_text"]
 
     for storage in await chat.get_storages():
-        await message.bot.forward_message(
+        forwarded = await message.bot.forward_message(
             storage.id, message.chat.id, message.message_id
         )
         meme = Meme(
             filename=message.photo[-1].file_id,
             file_id=message.photo[-1].file_id,
             size=message.photo[-1].file_size,
-            chat_id=message.chat.id,
-            message_id=message.message_id,
+            chat_id=forwarded.chat.id,
+            message_id=forwarded.message_id,
             ocr=ocr,
             image_to_text=image_to_text
         )
