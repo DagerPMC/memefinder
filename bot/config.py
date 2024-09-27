@@ -20,6 +20,7 @@ class Settings(BaseModel):
     token: str
     reader: ReaderModel
     updates_strategy: UpdateStrategy
+    database_dns: str
 
 
 class Config(BaseModel):

@@ -6,6 +6,7 @@ from functools import partial
 
 import click
 
+from bot.config import Config
 from bot.utils.setup import init_config
 
 CLI_CFG = {
@@ -31,7 +32,7 @@ def alembic(command: str, db_url: str, args: list) -> None:
     url = (
         db_url
         or os.environ.get('SQLALCHEMY.URL')
-        or 'postgresql+asyncpg://admin:admin@memefinder-bot-postgres:5432/memes'
+        or Config.c.database_dns
     )
     assert url, 'Database url undefined'
     alembic_config.set_main_option('sqlalchemy.url', url)

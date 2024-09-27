@@ -17,6 +17,7 @@ from bot.config import (
     Config,
     UpdateStrategy
 )
+from bot.db.session import init_session
 from bot.utils.setup import init_config
 from bot.utils.reader import init_reader
 from bot.middlewares.user import user_middleware
@@ -31,7 +32,7 @@ app = web.Application()
 
 
 async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
-    await bot.delete_webhook(drop_pending_updates=True)
+    await bot.delete_webhook(drop_pending_updates=False)
     # if Config.c.updates_strategy is UpdateStrategy.webhook:
     #     await bot.set_webhook(f'https://{Config.c.host_url}/webhook/main')
 
@@ -67,4 +68,5 @@ def main() -> None:
 if __name__ == '__main__':
     init_config()
     init_reader()
+    init_session()
     main()

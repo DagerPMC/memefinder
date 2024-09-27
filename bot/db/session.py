@@ -7,20 +7,16 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine
 )
 
+from bot.config import Config
+
 _session = ContextVar[AsyncSession]('session',)
 _session_transaction = ContextVar[AsyncSessionTransaction | None](
     '_session_transaction', default=None
 )
-eng = create_async_engine(
-    'postgresql+asyncpg://admin:admin@memefinder-bot-postgres:5432/memes',
-    echo=True,
-    isolation_level='AUTOCOMMIT'
-)
-sesm = async_sessionmaker(eng)
 
 
 class _Session:
-    maker = sesm
+    maker: async_sessionmaker = None  # type: ignore[assignment]
 
     @property
     def session(self) -> AsyncSession:
@@ -40,3 +36,12 @@ class _Session:
 
 
 s = _Session()
+
+
+def init_session() -> None:
+    eng = create_async_engine(
+        Config.c.database_dns,
+        echo=True,
+        isolation_level='AUTOCOMMIT'
+    )
+    _Session.maker = async_sessionmaker(eng)
