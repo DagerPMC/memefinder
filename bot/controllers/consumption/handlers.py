@@ -50,7 +50,7 @@ async def consume_meme(message: Message, reader: easyocr.Reader) -> None:
             paragraph=True, detail=0, text_threshold=0.85
         )
     ))
-    image_to_text = message.caption + (
+    image_to_text = (message.caption or '') + (
         await run_sync(pipe, Image.open(file))
     )[0]["generated_text"]
 
