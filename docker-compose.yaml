@@ -31,7 +31,7 @@ services:
 
   postgres:
     container_name: memefinder-bot-postgres
-    image: postgres:15
+    image: postgres:17
     volumes:
       - postgres_local_data:/var/lib/postgresql/data/
     ports:
@@ -39,11 +39,7 @@ services:
     environment:
       - POSTGRES_USER=admin
       - POSTGRES_PASSWORD=admin
-      - POSTGRES_DB=game
-
-  tools:
-    <<: *bot-dev
-    command: bash -c "flake8 ./bot && mypy ./bot && isort ./bot"
+      - POSTGRES_DB=memes
 
   ipython:
     <<: *bot-dev
@@ -54,8 +50,6 @@ services:
     command: ipython -i -m bot
     depends_on:
       - postgres
-
-
 
 volumes:
   postgres_local_data: {}

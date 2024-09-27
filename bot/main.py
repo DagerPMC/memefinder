@@ -1,14 +1,11 @@
-import typing as t
 import asyncio
 import logging
 
-import easyocr
 from aiogram import (
     Bot,
     Dispatcher
 )
 from aiohttp import web
-from aiogram.types import TelegramObject
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.webhook.aiohttp_server import (
@@ -21,7 +18,11 @@ from bot.config import (
     UpdateStrategy
 )
 from bot.utils.setup import init_config
+from bot.utils.reader import init_reader
+from bot.middlewares.user import user_middleware
 from bot.controllers.router import router
+from bot.middlewares.reader import reader_middleware
+from bot.middlewares.session import session_middleware
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
@@ -29,29 +30,10 @@ log = logging.getLogger(__name__)
 app = web.Application()
 
 
-log.info('Loading OCR model')
-reader = easyocr.Reader(['uk', 'en', 'ru'])
-log.info('OCR Model loaded')
-
-
 async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
     await bot.delete_webhook(drop_pending_updates=True)
     # if Config.c.updates_strategy is UpdateStrategy.webhook:
     #     await bot.set_webhook(f'https://{Config.c.host_url}/webhook/main')
-
-
-dp = Dispatcher()
-dp.startup.register(on_startup)
-
-
-@dp.update.outer_middleware
-async def reader_middleware(
-    handler: t.Callable,
-    event: TelegramObject,
-    data: dict
-) -> t.Any:
-    data['reader'] = reader
-    return await handler(event, data)
 
 
 def main() -> None:
@@ -61,6 +43,12 @@ def main() -> None:
         session=session,
         default=DefaultBotProperties(parse_mode='HTML')
     )
+
+    dp = Dispatcher()
+    dp.startup.register(on_startup)
+    dp.update.outer_middleware(session_middleware)
+    dp.update.outer_middleware(reader_middleware)
+    dp.update.outer_middleware(user_middleware)
 
     dp.include_router(router)
     loop = asyncio.new_event_loop()
@@ -73,9 +61,10 @@ def main() -> None:
         setup_application(app, dp, bot=bot)
         web.run_app(app, host='0.0.0.0', port=8080)
     elif Config.c.updates_strategy is UpdateStrategy.polling:
-        loop.run_until_complete(dp.start_polling(bot))
+        asyncio.run(dp.start_polling(bot))
 
 
 if __name__ == '__main__':
     init_config()
+    init_reader()
     main()

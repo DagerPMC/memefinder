@@ -1,3 +1,6 @@
 token: '5929763272:AAGI1TK3zXbqzBy7yJ96hLO5Cih52YBJbiw'
 
 updates_strategy: 'polling'
+
+reader:
+  languages: ['uk', 'en', 'ru']

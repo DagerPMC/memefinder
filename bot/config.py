@@ -1,3 +1,4 @@
+import typing as t
 from enum import (
     StrEnum,
     auto
@@ -11,10 +12,15 @@ class UpdateStrategy(StrEnum):
     webhook = auto()
 
 
+class ReaderModel(BaseModel):
+    languages: list[str]
+
+
 class Settings(BaseModel):
     token: str
+    reader: ReaderModel
     updates_strategy: UpdateStrategy
 
 
 class Config(BaseModel):
-    c: Settings
+    c: t.ClassVar[Settings]

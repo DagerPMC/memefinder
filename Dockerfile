@@ -1,4 +1,4 @@
-FROM python:3.11.4-slim AS compile-base
+FROM python:3.11.4-slim AS base
 
 RUN apt-get update
 RUN apt-get install -y --no-install-recommends build-essential gcc
@@ -8,22 +8,15 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 RUN pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir --upgrade easyocr==1.7.2
+RUN apt-get update
+RUN apt-get install -y ffmpeg libsm6 libxext6
 
 COPY requirements/prod.txt .
 
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir --upgrade -r prod.txt
 
-FROM python:3.11.4-slim AS base
-
-COPY --from=compile-base /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-RUN apt-get update
-RUN apt-get install -y ffmpeg libsm6 libxext6
-
 WORKDIR /app
-
-COPY requirements/prod.txt .
 
 RUN rm -rf /var/lib/apt/lists/*
 
