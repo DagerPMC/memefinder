@@ -28,7 +28,9 @@ def cli() -> None:
 @click.option('--db-url', default=None)
 def alembic(command: str, db_url: str, args: list) -> None:
     import alembic.config
-    alembic_config = alembic.config.Config('alembic.ini')
+    alembic_config = alembic.config.Config(
+        os.getenv('ALEMBIC_CONFIG', default='alembic.ini')
+    )
     url = (
         db_url
         or os.environ.get('SQLALCHEMY.URL')
