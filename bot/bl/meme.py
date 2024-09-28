@@ -103,7 +103,7 @@ class MemeFilesProcess(Thread):
                     [
                         InputMediaPhoto(
                             media=BufferedInputFile(file, filename='smth.jpeg'),
-                            caption=f'0{data[0]}\n{data[1]}'[:TG_CAPTION_LENGTH_LIMIT]  # noqa: E501
+                            caption=f'{data[0]} ||| {data[1]}'[:TG_CAPTION_LENGTH_LIMIT]  # noqa: E501
                         )
                         for file, data in zip(files, files_data)
                     ],
