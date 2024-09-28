@@ -1,3 +1,4 @@
+import time
 import typing as t
 from io import BytesIO
 from threading import Thread
@@ -65,11 +66,14 @@ class MemeFilesProcess(Thread):
                 file, reader=self.reader
             )
             for storage in self.storages:
+                # TG limits: 20 messages/minute per chat, so waiting 3.1 second
+                start = time.perf_counter()
                 sent = self.portal.call(
                     self.bot.send_photo,
                     storage,
                     BufferedInputFile(file, filename='smth.jpeg'),
                 )
+                time.sleep(3.5 - (time.perf_counter() - start))
                 if not sent.photo:
                     continue
                 meme = Meme(
