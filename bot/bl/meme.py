@@ -1,3 +1,4 @@
+import html
 import time
 import typing as t
 from io import BytesIO
@@ -103,7 +104,7 @@ class MemeFilesProcess(Thread):
                     [
                         InputMediaPhoto(
                             media=BufferedInputFile(file, filename='smth.jpeg'),
-                            caption=f'{data[0]} ||| {data[1]}'[:TG_CAPTION_LENGTH_LIMIT]  # noqa: E501
+                            caption=html.escape(f'{data[0]} ||| {data[1]}'[:TG_CAPTION_LENGTH_LIMIT])  # noqa: E501
                         )
                         for file, data in zip(files, files_data)
                     ],
