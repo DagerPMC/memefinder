@@ -1,18 +1,13 @@
-from functools import partial
-
-import cv2
-import numpy as np
 import easyocr
-from PIL import Image
 from aiogram import (
     F,
     Router
 )
-from transformers import pipeline
 from aiogram.types import Message
 from sqlalchemy.orm import selectinload
 from anyio.to_thread import run_sync
 
+from bot.bl.meme import process_single_meme
 from bot.db.models import (
     Chat,
     Meme
@@ -20,10 +15,6 @@ from bot.db.models import (
 from bot.db.session import s
 
 router = Router()
-
-pipe = pipeline(
-    "image-to-text", model="microsoft/git-large-coco", device="cuda:0"
-)
 
 
 @router.message(F.photo)
@@ -40,19 +31,8 @@ async def consume_meme(message: Message, reader: easyocr.Reader) -> None:
     if not chat:
         return
 
-    photo = cv2.imdecode(
-        np.fromstring(file.read(), dtype=np.uint8), cv2.IMREAD_COLOR  # type: ignore[call-overload]  # noqa: E501
-    )
-
-    ocr = ' '.join(await run_sync(
-        partial(
-            reader.readtext, photo,
-            paragraph=True, detail=0, text_threshold=0.85
-        )
-    ))
-    image_to_text = (message.caption or '') + (
-        await run_sync(pipe, Image.open(file))
-    )[0]["generated_text"]
+    ocr, image_to_text = await run_sync(process_single_meme, file, reader)
+    image_to_text = f'{message.caption or ""} {image_to_text}'
 
     for storage in await chat.get_storages():
         forwarded = await message.bot.forward_message(
