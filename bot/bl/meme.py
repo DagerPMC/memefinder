@@ -73,7 +73,7 @@ class MemeFilesProcess(Thread):
                     storage,
                     BufferedInputFile(file, filename='smth.jpeg'),
                 )
-                time.sleep(min(3.5 - (time.perf_counter() - start)))
+                time.sleep(min(3.5 - (time.perf_counter() - start), 0))
                 if not sent.photo:
                     continue
                 meme = Meme(
