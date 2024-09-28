@@ -41,7 +41,7 @@ s = _Session()
 def init_session() -> None:
     eng = create_async_engine(
         Config.c.database_dns,
-        echo=True,
+        echo=False,
         isolation_level='AUTOCOMMIT'
     )
     _Session.maker = async_sessionmaker(eng)

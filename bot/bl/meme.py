@@ -1,15 +1,21 @@
-from functools import partial
+import typing as t
+from io import BytesIO
 from threading import Thread
-from typing import BinaryIO
 
 import cv2
+import numpy as np
 from PIL import Image
-from anyio.to_thread import run_sync
+from aiogram import Bot
 from easyocr import Reader
 from transformers import pipeline
+from aiogram.types import BufferedInputFile
+from anyio.from_thread import BlockingPortal
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.db.models import Chat, MemeGroup, Meme
-
+from bot.db.models import (
+    Meme,
+    MemeGroup
+)
 
 pipe = pipeline(
     "image-to-text", model="microsoft/git-large-coco", device="cuda:0"
@@ -17,16 +23,16 @@ pipe = pipeline(
 
 
 def process_single_meme(
-    image: BinaryIO, reader: Reader
+    image: bytes, reader: Reader
 ) -> tuple[str, str]:
     photo = cv2.imdecode(
-        np.fromstring(file.read(), dtype=np.uint8), cv2.IMREAD_COLOR  # type: ignore[call-overload]  # noqa: E501
+        np.fromstring(image, dtype=np.uint8), cv2.IMREAD_COLOR  # type: ignore[call-overload]  # noqa: E501
     )
 
     ocr = ' '.join(
         reader.readtext(photo, paragraph=True, detail=0, text_threshold=0.85)
     )
-    image_to_text = pipe(Image.open(image))[0]["generated_text"]
+    image_to_text = pipe(Image.open(BytesIO(image)))[0]["generated_text"]
 
     return ocr, image_to_text
 
@@ -34,12 +40,47 @@ def process_single_meme(
 class MemeFilesProcess(Thread):
     files_processed_count = 0
 
-    def __init__(self, *files: BinaryIO):
+    def __init__(
+        self,
+        files: t.Iterable[bytes],
+        reader: Reader,
+        storages: t.Sequence[int],
+        memegroups: t.Sequence[MemeGroup],
+        bot: Bot,
+        portal: BlockingPortal,
+        session: AsyncSession,
+    ):
         Thread.__init__(self)
         self.files = files
+        self.reader = reader
+        self.storages = storages
+        self.memegroups = memegroups
+        self.bot = bot
+        self.portal = portal
+        self.session = session
 
-        # ...
-
-    def run(self):
+    def run(self) -> None:
         for file in self.files:
+            ocr, image_to_text = process_single_meme(
+                file, reader=self.reader
+            )
+            for storage in self.storages:
+                sent = self.portal.call(
+                    self.bot.send_photo,
+                    storage,
+                    BufferedInputFile(file, filename='smth.jpeg'),
+                )
+                if not sent.photo:
+                    continue
+                meme = Meme(
+                    filename=sent.photo[-1].file_id,
+                    file_id=sent.photo[-1].file_id,
+                    size=sent.photo[-1].file_size,
+                    chat_id=sent.chat.id,
+                    message_id=sent.message_id,
+                    ocr=ocr,
+                    image_to_text=image_to_text
+                )
+                meme.memegroups = list(self.memegroups)
+                self.session.add(meme)
             self.files_processed_count += 1

@@ -1,8 +1,0 @@
-token: '7652233651:AAFe32NC1pYdyhcfgJBovwWOsa2eWKiSj1M'
-
-updates_strategy: 'polling'
-
-reader:
-  languages: ['uk', 'en', 'ru']
-
-database_dns: 'postgresql+asyncpg://admin:admin@memefinder-bot-postgres:5432/memes'
