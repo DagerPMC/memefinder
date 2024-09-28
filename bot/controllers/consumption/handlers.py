@@ -1,3 +1,4 @@
+from io import BytesIO
 from asyncio import sleep
 from zipfile import ZipFile
 
@@ -6,8 +7,13 @@ from aiogram import (
     F,
     Router
 )
+from aiohttp import ClientSession
 from aiogram.types import Message
 from sqlalchemy.orm import selectinload
+from aiogram.filters import (
+    Command,
+    CommandObject
+)
 from anyio.to_thread import run_sync
 from anyio.from_thread import BlockingPortal
 from aiogram.fsm.context import FSMContext
@@ -64,12 +70,20 @@ async def consume_meme(message: Message, reader: easyocr.Reader) -> None:
         s.session.add(meme)
 
 
-@router.message(F.document)
-async def archive_start_handler(message: Message, state: FSMContext) -> None:
-    if not message.bot or not message.document:
+@router.message(Command('archive'))
+async def archive_start_handler(
+    message: Message, state: FSMContext, command: CommandObject
+) -> None:
+    if not message.bot or not message.text or not command.args:
         return
+
     await state.set_state(ConsumeArchiveState.storage)
-    archive = await message.bot.download(message.document.file_id)
+    try:
+        async with ClientSession() as session:
+            archive = BytesIO(await (await session.get(command.args)).read())
+    except Exception:
+        await message.answer('Something went wrong')
+        return
     await state.set_data(dict(archive=archive))
     await message.answer('Pass storages ids -- "1415125,1626126, ..."')
 
