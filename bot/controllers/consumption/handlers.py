@@ -129,5 +129,4 @@ async def archive_memegroups_handler(
                     f'Finished {thread.files_processed_count} '
                     f'/ {len(zf.namelist())}'
                 )
-        print('end??')
     await state.clear()
