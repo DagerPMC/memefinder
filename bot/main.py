@@ -42,7 +42,7 @@ def main() -> None:
     bot = Bot(
         token=Config.c.token,
         session=session,
-        default=DefaultBotProperties(parse_mode='HTML')
+        default=DefaultBotProperties(parse_mode=None)
     )
 
     dp = Dispatcher()
