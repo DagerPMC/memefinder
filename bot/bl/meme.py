@@ -31,7 +31,7 @@ def process_single_meme(
     )
 
     ocr = ' '.join(
-        reader.readtext(photo, paragraph=True, detail=0, text_threshold=0.85)
+        reader.readtext(photo, paragraph=True, detail=0, text_threshold=0.55)
     )
     image_to_text = pipe(Image.open(BytesIO(image)))[0]["generated_text"]
 
