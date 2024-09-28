@@ -125,7 +125,7 @@ async def archive_memegroups_handler(
     await state.set_state(ConsumeArchiveState.waiting)
 
     with ZipFile(archive, 'r') as zf:
-        images = iter(zf.read(name) for name in zf.namelist())
+        images = [zf.read(name) for name in zf.namelist()]
         async with BlockingPortal() as portal:
             thread = MemeFilesProcess(
                 files=images,
@@ -138,10 +138,12 @@ async def archive_memegroups_handler(
             )
             thread.start()
             result = await message.answer(f'Finished 0 / {len(zf.namelist())}')
+            finished = 0
             while thread.is_alive():
                 await sleep(30)
-                await result.edit_text(
-                    f'Finished {thread.files_processed_count} '
-                    f'/ {len(zf.namelist())}'
-                )
+                if thread.files_processed_count != finished:
+                    finished = thread.files_processed_count
+                    await result.edit_text(
+                        f'Finished {finished} / {len(zf.namelist())}'
+                    )
     await state.clear()

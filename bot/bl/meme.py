@@ -9,10 +9,14 @@ from PIL import Image
 from aiogram import Bot
 from easyocr import Reader
 from transformers import pipeline
-from aiogram.types import BufferedInputFile
+from aiogram.types import (
+    InputMediaPhoto,
+    BufferedInputFile
+)
 from anyio.from_thread import BlockingPortal
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.utils.tg import TG_CAPTION_LENGTH_LIMIT
 from bot.db.models import (
     Meme,
     MemeGroup
@@ -38,12 +42,35 @@ def process_single_meme(
     return ocr, image_to_text
 
 
+def process_memes_batched(
+    images: t.Iterable[bytes], reader: Reader
+) -> list[tuple[str, str]]:
+    photos = [
+        cv2.imdecode(
+            np.fromstring(image, dtype=np.uint8), cv2.IMREAD_COLOR  # type: ignore[call-overload]  # noqa: E501
+        )
+        for image in images
+    ]
+
+    ocr = [
+        ' '.join(reader.readtext(photo, detail=False))
+        for photo in photos
+    ]
+    image_to_text = [
+        res[0]["generated_text"]
+        for res in
+        pipe([Image.open(BytesIO(image)) for image in images], batch_size=4)
+    ]
+
+    return list(zip(ocr, image_to_text))
+
+
 class MemeFilesProcess(Thread):
     files_processed_count = 0
 
     def __init__(
         self,
-        files: t.Iterable[bytes],
+        files: t.Sequence[bytes],
         reader: Reader,
         storages: t.Sequence[int],
         memegroups: t.Sequence[MemeGroup],
@@ -61,30 +88,41 @@ class MemeFilesProcess(Thread):
         self.session = session
 
     def run(self) -> None:
-        for file in self.files:
-            ocr, image_to_text = process_single_meme(
-                file, reader=self.reader
-            )
+        i = 0
+        batch_size = 10
+        while i < len(self.files):
+            start = time.perf_counter()
+            files = self.files[i:i + batch_size]
+            files_data = process_memes_batched(files, reader=self.reader)
+
             for storage in self.storages:
-                # TG limits: 20 messages/minute per chat, so waiting 3.1 second
-                start = time.perf_counter()
-                sent = self.portal.call(
-                    self.bot.send_photo,
+                # Waiting 20 sec for each sending cause of tg limit
+                sent = self.portal.call(  # type: ignore[call-arg]
+                    self.bot.send_media_group,  # type: ignore[arg-type]
                     storage,
-                    BufferedInputFile(file, filename='smth.jpeg'),
+                    [
+                        InputMediaPhoto(
+                            media=BufferedInputFile(file, filename='smth.jpeg'),
+                            caption=f'0{data[0]}\n{data[1]}'[:TG_CAPTION_LENGTH_LIMIT]  # noqa: E501
+                        )
+                        for file, data in zip(files, files_data)
+                    ],
                 )
-                time.sleep(min(3.5 - (time.perf_counter() - start), 0))
-                if not sent.photo:
-                    continue
-                meme = Meme(
-                    filename=sent.photo[-1].file_id,
-                    file_id=sent.photo[-1].file_id,
-                    size=sent.photo[-1].file_size,
-                    chat_id=sent.chat.id,
-                    message_id=sent.message_id,
-                    ocr=ocr,
-                    image_to_text=image_to_text
-                )
-                meme.memegroups = list(self.memegroups)
-                self.session.add(meme)
-            self.files_processed_count += 1
+                time.sleep(max(0, (20 - (time.perf_counter() - start))))
+                for message, data in zip(sent, files_data):
+                    if not message.photo:
+                        continue
+                    ocr, image_to_text = data
+                    meme = Meme(
+                        filename=message.photo[-1].file_id,
+                        file_id=message.photo[-1].file_id,
+                        size=message.photo[-1].file_size,
+                        chat_id=message.chat.id,
+                        message_id=message.message_id,
+                        ocr=ocr,
+                        image_to_text=image_to_text
+                    )
+                    meme.memegroups = list(self.memegroups)
+                    self.session.add(meme)
+            self.files_processed_count += batch_size
+            i += batch_size
