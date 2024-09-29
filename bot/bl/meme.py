@@ -109,7 +109,7 @@ class MemeFilesProcess(Thread):
                         for file, data in zip(files, files_data)
                     ],
                 )
-                time.sleep(max(0, (20 - (time.perf_counter() - start))))
+                time.sleep(max(0, (25 - (time.perf_counter() - start))))
                 for message, data in zip(sent, files_data):
                     if not message.photo:
                         continue
