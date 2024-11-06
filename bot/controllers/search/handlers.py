@@ -24,7 +24,6 @@ async def handle_inline_query_search(query: InlineQuery) -> None:
         select(Meme)
         .limit(50)
         .offset(int(query.offset or 0))
-        .distinct(Meme.ocr)
         .where(
             Meme.ocr
             .op('<->>')
