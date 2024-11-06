@@ -1,4 +1,5 @@
 import html
+import logging
 import time
 import typing as t
 from io import BytesIO
@@ -8,6 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from easyocr import Reader
 from transformers import pipeline
 from aiogram.types import (
@@ -26,6 +28,7 @@ from bot.db.models import (
 pipe = pipeline(
     "image-to-text", model="microsoft/git-large-coco", device="cuda:0"
 )
+log = logging.getLogger(__name__)
 
 
 def process_single_meme(
@@ -98,18 +101,24 @@ class MemeFilesProcess(Thread):
 
             for storage in self.storages:
                 # Waiting 20 sec for each sending cause of tg limit
-                sent = self.portal.call(  # type: ignore[call-arg]
-                    self.bot.send_media_group,  # type: ignore[arg-type]
-                    storage,
-                    [
-                        InputMediaPhoto(
-                            media=BufferedInputFile(file, filename='smth.jpeg'),
-                            caption=html.escape(f'{data[0]} ||| {data[1]}'[:TG_CAPTION_LENGTH_LIMIT])  # noqa: E501
+                sent = None
+                while sent is None:
+                    try:
+                        sent = self.portal.call(  # type: ignore[call-arg]
+                            self.bot.send_media_group,  # type: ignore[arg-type]
+                            storage,
+                            [
+                                InputMediaPhoto(
+                                    media=BufferedInputFile(file, filename='smth.jpeg'),  # noqa: E501
+                                    caption=html.escape(f'{data[0]} ||| {data[1]}'[:TG_CAPTION_LENGTH_LIMIT])  # noqa: E501
+                                )
+                                for file, data in zip(files, files_data)
+                            ],
                         )
-                        for file, data in zip(files, files_data)
-                    ],
-                )
-                time.sleep(max(0, (25 - (time.perf_counter() - start))))
+                    except TelegramAPIError:
+                        log.exception('Error during saving to storage')
+                        time.sleep(30)
+                time.sleep(max(0, (45 - (time.perf_counter() - start))))
                 for message, data in zip(sent, files_data):
                     if not message.photo:
                         continue
