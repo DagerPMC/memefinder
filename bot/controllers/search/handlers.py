@@ -1,5 +1,5 @@
 from aiogram import Router
-from sqlalchemy import select
+from sqlalchemy import select, asc
 from aiogram.types import (
     InlineQuery,
     InlineQueryResultPhoto
@@ -24,15 +24,14 @@ async def handle_inline_query_search(query: InlineQuery) -> None:
         select(Meme)
         .limit(50)
         .offset(int(query.offset or 0))
-        # .distinct(Meme.ocr.op('||')(' ').op('||')(Meme.image_to_text))
         .distinct(Meme.ocr)
         .where(
             Meme.ocr
-            .op('||')(' ')
-            .op('||')(Meme.image_to_text)
-            .op('<->>')(query.query)
+            .op('<->>')
+            (query.query)
             .op('<')(0.6)
         )
+        .order_by(asc(Meme.ocr.op('<->>')(query.query)))
         .options(joinedload(Meme.storage).selectinload(Chat.storages))
     )).all())
 
