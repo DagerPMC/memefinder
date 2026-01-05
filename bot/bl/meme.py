@@ -8,6 +8,7 @@ from threading import Thread
 import cv2
 import numpy as np
 from PIL import Image
+import torch
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from easyocr import Reader
@@ -24,10 +25,16 @@ from bot.db.models import (
     Meme,
     MemeGroup
 )
+from diffusers import ZImagePipeline
 
-pipe = pipeline(
-    "image-to-text", model="microsoft/git-large-coco", device="cuda:0"
+# 1. Load the pipeline
+# Use bfloat16 for optimal performance on supported GPUs
+pipe = ZImagePipeline.from_pretrained(
+    "Tongyi-MAI/Z-Image-Turbo",
+    torch_dtype=torch.bfloat16,
+    low_cpu_mem_usage=False,
 )
+pipe.to("cuda")
 log = logging.getLogger(__name__)
 
 

@@ -12,6 +12,7 @@ class ReaderML:
 
 
 def init_reader() -> None:
-    log.info('Loading OCR model')
-    ReaderML.reader = Reader(Config.c.reader.languages)
-    log.info('OCR Model loaded')
+    pass
+    # log.info('Loading OCR model')
+    # ReaderML.reader = Reader(Config.c.reader.languages)
+    # log.info('OCR Model loaded')
