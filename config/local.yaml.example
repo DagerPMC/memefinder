@@ -1,0 +1,19 @@
+token: "YOUR_TELEGRAM_BOT_TOKEN"
+
+vision:
+  provider: gemini  # Options: gemini, anthropic, openai
+  api_key: "YOUR_API_KEY"
+  model: null  # Optional: Override default model (gemini-2.0-flash, claude-sonnet-4-20250514, gpt-4o-mini)
+  rate_limit: null  # Optional: Requests per minute (defaults: gemini=60, anthropic=50, openai=60)
+
+updates_strategy: polling
+
+database_dns: "postgresql+asyncpg://admin:admin@postgres:5432/memes"
+
+storage:
+  endpoint: "minio:9000"
+  access_key: "minioadmin"
+  secret_key: "minioadmin"
+  bucket: "memes"
+  secure: false
+  public_url: null

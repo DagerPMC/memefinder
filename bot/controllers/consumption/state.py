@@ -5,6 +5,5 @@ from aiogram.fsm.state import (
 
 
 class ConsumeArchiveState(StatesGroup):
-    storage = State()
     memegroups = State()
     waiting = State()

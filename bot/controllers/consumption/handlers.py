@@ -1,8 +1,8 @@
+import uuid
 from io import BytesIO
 from asyncio import sleep
 from zipfile import ZipFile
 
-import easyocr
 from aiogram import (
     F,
     Router
@@ -14,7 +14,6 @@ from aiogram.filters import (
     Command,
     CommandObject
 )
-from anyio.to_thread import run_sync
 from anyio.from_thread import BlockingPortal
 from aiogram.fsm.context import FSMContext
 
@@ -25,49 +24,62 @@ from bot.bl.meme import (
 from bot.db.models import (
     Chat,
     Meme,
-    MemeGroup
+    MemeGroup,
 )
+from bot.db.models.memegroup import MemeGroup2Chat
 from bot.db.session import s
+from bot.storage import get_storage
 from bot.utils.query import fetch_entities_by_ids
 from bot.controllers.consumption.state import ConsumeArchiveState
 
 router = Router()
 
 
+@router.channel_post(F.photo)
 @router.message(F.photo)
-async def consume_meme(message: Message, reader: easyocr.Reader) -> None:
+async def consume_meme(message: Message) -> None:
     if not message.photo or not message.bot:
         return
     file = await message.bot.download(message.photo[-1].file_id)
     if not file:
         return
+    file_data = file.read()
+
     chat = await s.session.get(
         Chat, message.chat.id,
-        options=[selectinload(Chat.storages, Chat.memegroups)]
+        options=[selectinload(Chat.memegroups)]
     )
     if not chat:
-        return
+        chat = Chat(id=message.chat.id)
+        s.session.add(chat)
+        await s.session.flush()
 
-    ocr, image_to_text = await run_sync(
-        process_single_meme, file.read(), reader
-    )
+    memegroups = await chat.get_memegroups()
+    if not memegroups:
+        default_group = MemeGroup(name=f"chat_{message.chat.id}")
+        s.session.add(default_group)
+        await s.session.flush()
+        s.session.add(MemeGroup2Chat(memegroup_id=default_group.id, chat=chat.id))
+        memegroups = [default_group]
+
+    ocr, image_to_text = await process_single_meme(file_data)
     image_to_text = f'{message.caption or ""} {image_to_text}'
+    storage = get_storage()
+    stored = await storage.upload(file_data, f"{uuid.uuid4().hex}.jpg")
 
-    for storage in await chat.get_storages():
-        forwarded = await message.bot.forward_message(
-            storage.id, message.chat.id, message.message_id
-        )
-        meme = Meme(
-            filename=message.photo[-1].file_id,
-            file_id=message.photo[-1].file_id,
-            size=message.photo[-1].file_size,
-            chat_id=forwarded.chat.id,
-            message_id=forwarded.message_id,
-            ocr=ocr,
-            image_to_text=image_to_text
-        )
-        meme.memegroups = await chat.get_memegroups()
-        s.session.add(meme)
+    meme = Meme(
+        filename=stored.key,
+        size=stored.size,
+        file_id=message.photo[-1].file_id,
+        chat_id=message.chat.id,
+        message_id=message.message_id,
+        storage_key=stored.key,
+        storage_url=stored.url,
+        ocr=ocr,
+        image_to_text=image_to_text,
+    )
+    meme.memegroups = memegroups
+    s.session.add(meme)
 
 
 @router.message(Command('archive'))
@@ -77,7 +89,7 @@ async def archive_start_handler(
     if not message.bot or not message.text or not command.args:
         return
 
-    await state.set_state(ConsumeArchiveState.storage)
+    await state.set_state(ConsumeArchiveState.memegroups)
     try:
         async with ClientSession() as session:
             archive = BytesIO(await (await session.get(command.args)).read())
@@ -85,30 +97,12 @@ async def archive_start_handler(
         await message.answer('Something went wrong')
         return
     await state.set_data(dict(archive=archive))
-    await message.answer('Pass storages ids -- "1415125,1626126, ..."')
-
-
-@router.message(ConsumeArchiveState.storage)
-async def archive_storage_handler(message: Message, state: FSMContext) -> None:
-    if not message.bot or not message.text:
-        return
-    ids = list(map(int, [id for id in message.text.split(',') if id]))
-
-    try:
-        await fetch_entities_by_ids(ids, Chat)
-    except Exception:
-        await message.answer('Wrong ids')
-        return
-    await state.set_state(ConsumeArchiveState.memegroups)
-    await message.answer('Pass memegroup ids')
-    data = await state.get_data()
-    data['storages'] = ids
-    await state.set_data(data)
+    await message.answer('Pass memegroup ids -- "1,2,3, ..."')
 
 
 @router.message(ConsumeArchiveState.memegroups)
 async def archive_memegroups_handler(
-    message: Message, state: FSMContext, reader: easyocr.Reader
+    message: Message, state: FSMContext
 ) -> None:
     if not message.bot or not message.text:
         return
@@ -121,7 +115,6 @@ async def archive_memegroups_handler(
         return
     data = await state.get_data()
     archive = data['archive']
-    storages = data['storages']
     await state.set_state(ConsumeArchiveState.waiting)
 
     with ZipFile(archive, 'r') as zf:
@@ -129,10 +122,8 @@ async def archive_memegroups_handler(
         async with BlockingPortal() as portal:
             thread = MemeFilesProcess(
                 files=images,
-                reader=reader,
-                bot=message.bot,
-                storages=storages,
                 memegroups=memegroups,
+                storage=get_storage(),
                 portal=portal,
                 session=s.session,
             )

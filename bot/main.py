@@ -18,11 +18,11 @@ from bot.config import (
     UpdateStrategy
 )
 from bot.db.session import init_session
+from bot.storage import init_storage, get_storage
+from bot.vision import init_vision
 from bot.utils.setup import init_config
-from bot.utils.reader import init_reader
 from bot.middlewares.user import user_middleware
 from bot.controllers.router import router
-from bot.middlewares.reader import reader_middleware
 from bot.middlewares.session import session_middleware
 
 logging.basicConfig(level=logging.INFO)
@@ -33,6 +33,7 @@ app = web.Application()
 
 async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
     await bot.delete_webhook(drop_pending_updates=False)
+    await get_storage().ensure_bucket()
     # if Config.c.updates_strategy is UpdateStrategy.webhook:
     #     await bot.set_webhook(f'https://{Config.c.host_url}/webhook/main')
 
@@ -48,7 +49,6 @@ def main() -> None:
     dp = Dispatcher()
     dp.startup.register(on_startup)
     dp.update.outer_middleware(session_middleware)
-    dp.update.outer_middleware(reader_middleware)
     dp.update.outer_middleware(user_middleware)
 
     dp.include_router(router)
@@ -67,6 +67,7 @@ def main() -> None:
 
 if __name__ == '__main__':
     init_config()
-    init_reader()
+    init_vision(Config.c.vision)
     init_session()
+    init_storage(Config.c.storage)
     main()

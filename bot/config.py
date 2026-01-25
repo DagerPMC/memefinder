@@ -12,15 +12,34 @@ class UpdateStrategy(StrEnum):
     webhook = auto()
 
 
-class ReaderModel(BaseModel):
-    languages: list[str]
+class VisionProviderType(StrEnum):
+    gemini = auto()
+    anthropic = auto()
+    openai = auto()
+
+
+class VisionConfig(BaseModel):
+    provider: VisionProviderType = VisionProviderType.gemini
+    api_key: str
+    model: str | None = None
+    rate_limit: int | None = None
+
+
+class S3StorageConfig(BaseModel):
+    endpoint: str
+    access_key: str
+    secret_key: str
+    bucket: str
+    secure: bool = True
+    public_url: str | None = None
 
 
 class Settings(BaseModel):
     token: str
-    reader: ReaderModel
+    vision: VisionConfig
     updates_strategy: UpdateStrategy
     database_dns: str
+    storage: S3StorageConfig
 
 
 class Config(BaseModel):
