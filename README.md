@@ -9,34 +9,35 @@ MemeFinder transforms meme chaos into searchable order. Send memes to the bot, a
 MemeFinder is a Telegram bot that combines optical character recognition (OCR) and AI-powered image captioning to create a searchable meme library. The bot processes images sent to it, extracts text content, generates descriptive captions, and enables instant retrieval through Telegram's inline query interface using PostgreSQL trigram similarity search.
 
 Key capabilities:
-- Automatic text extraction from images using EasyOCR
-- AI-generated image descriptions using the Z-Image-Turbo model
+- Automatic text extraction and image descriptions via cloud vision APIs (Gemini, Anthropic, OpenAI)
 - Fast semantic search powered by PostgreSQL trigram similarity
+- S3-compatible storage for meme images
 - Bulk archive processing for importing existing meme collections
 - Organization through meme groups and storage chats
 
 ## Features
 
-- **Smart Image Processing**: Combines EasyOCR for text extraction with Z-Image-Turbo for AI-generated descriptions
+- **Smart Image Processing**: Cloud vision APIs (Gemini, Anthropic, OpenAI) for OCR and AI-generated descriptions
 - **Lightning-Fast Search**: PostgreSQL trigram similarity search (`pg_trgm`) with GIST indexing for fuzzy text matching
 - **Inline Search**: Search and share memes directly from any chat using Telegram inline queries
 - **Bulk Import**: Process entire meme archives (ZIP files) with the `/archive` command
+- **S3 Storage**: S3-compatible storage backend for reliable image persistence
 - **Organized Storage**: Group memes with custom categories and separate storage chats
-- **GPU-Accelerated**: CUDA 12.4 support for fast ai generation
+- **Multi-Provider Vision**: Swap between Gemini, Anthropic (Claude), or OpenAI with a config change
 - **Type-Safe**: Full type hints with mypy enforcement
 
 ## Prerequisites
 
 **Using Docker (Recommended):**
 - Docker and Docker Compose
-- NVIDIA GPU with CUDA support
-- NVIDIA Container Toolkit
 - [Task](https://taskfile.dev/) (optional, for task automation)
+- API key for a vision provider (Gemini, Anthropic, or OpenAI)
 
 **Local Development:**
 - Python 3.11+
 - PostgreSQL 17
-- NVIDIA GPU with CUDA 12.4 compatible drivers
+- S3-compatible storage (MinIO, AWS S3, etc.)
+- API key for a vision provider
 
 ## Installation & Setup
 
@@ -53,12 +54,24 @@ Create `config/local.yaml`:
 
 ```yaml
 token: "YOUR_TELEGRAM_BOT_TOKEN"
+
+vision:
+  provider: gemini  # Options: gemini, anthropic, openai
+  api_key: "YOUR_API_KEY"
+  model: null  # Optional: Override default model
+  rate_limit: null  # Optional: Requests per minute
+
+updates_strategy: polling
+
 database_dns: "postgresql+asyncpg://admin:admin@postgres:5432/memes"
-updates_strategy: "polling"
-reader:
-  languages:
-    - en
-    - uk
+
+storage:
+  endpoint: "minio:9000"
+  access_key: "minioadmin"
+  secret_key: "minioadmin"
+  bucket: "memes"
+  secure: false
+  public_url: null
 ```
 
 **Configuration Options:**
@@ -68,7 +81,16 @@ reader:
 | `token` | string | Telegram bot token from [@BotFather](https://t.me/botfather) | `"1234567890:ABCdefGHI..."` |
 | `database_dns` | string | PostgreSQL connection string (asyncpg format) | `"postgresql+asyncpg://user:pass@host:5432/db"` |
 | `updates_strategy` | string | How to receive Telegram updates | `"polling"` or `"webhook"` |
-| `reader.languages` | array | OCR language codes (see [EasyOCR languages](https://www.jaided.ai/easyocr/)) | `["en", "ru", "zh_sim"]` |
+| `vision.provider` | string | Vision API provider | `"gemini"`, `"anthropic"`, `"openai"` |
+| `vision.api_key` | string | API key for the vision provider | `"AIza..."` |
+| `vision.model` | string | Override default model (optional) | `"gemini-2.0-flash"`, `"claude-sonnet-4-20250514"`, `"gpt-4o-mini"` |
+| `vision.rate_limit` | int | Requests per minute (optional) | `60` |
+| `storage.endpoint` | string | S3-compatible endpoint | `"minio:9000"` or `"s3.amazonaws.com"` |
+| `storage.access_key` | string | S3 access key | `"minioadmin"` |
+| `storage.secret_key` | string | S3 secret key | `"minioadmin"` |
+| `storage.bucket` | string | S3 bucket name | `"memes"` |
+| `storage.secure` | bool | Use HTTPS for S3 | `true` or `false` |
+| `storage.public_url` | string | Public URL prefix for images (optional) | `"https://cdn.example.com"` |
 
 ### 3. Build and Run with Docker
 
@@ -109,10 +131,11 @@ The initial migration automatically enables the PostgreSQL `pg_trgm` extension r
 ### Basic Workflow
 
 1. **Send a meme** to the bot
-   - Bot extracts text using OCR (EasyOCR)
-   - Bot generates image description using AI (Z-Image-Turbo)
+   - Bot uploads image to S3 storage
+   - Bot extracts text using OCR via cloud vision API
+   - Bot generates image description using AI via cloud vision API
    - Automatically forwards to your configured storage chat
-   - Saves metadata (file_id, OCR text, description) to PostgreSQL
+   - Saves metadata (S3 URL, OCR text, description) to PostgreSQL
 
 2. **Search your memes**
    - Type `@your_bot_name search query` in any Telegram chat
@@ -141,18 +164,17 @@ Returns all memes with text or AI-generated descriptions matching "funny cat" us
 - **Bot Framework**: [aiogram](https://github.com/aiogram/aiogram) 3.13.1 - Modern async Telegram bot framework
 - **Database**: PostgreSQL 17 with `pg_trgm` extension for trigram similarity
 - **ORM**: SQLAlchemy 2.0.35 (async mode with asyncpg driver)
-- **OCR Engine**: EasyOCR 1.7.2 - Multi-language text recognition
-- **AI Model**: [Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) via Transformers 4.45.0 - Image captioning
-- **Deep Learning**: PyTorch with CUDA 12.4 support
+- **Vision APIs**: Gemini, Anthropic (Claude), or OpenAI - OCR and image captioning
+- **Object Storage**: S3-compatible storage (MinIO, AWS S3, etc.)
 - **Migrations**: Alembic 1.13.3 - Database schema versioning
-- **Containerization**: Docker with NVIDIA GPU support
+- **Containerization**: Docker
 
 ### Data Model
 
 The database schema consists of four primary tables:
 
 - **`meme`**: Stores meme metadata
-  - `file_id` - Telegram file identifier
+  - `s3_url` - S3 storage URL for the image
   - `ocr` - Extracted text from OCR
   - `image_to_text` - AI-generated description
   - Foreign keys to `chat` (storage location) and `message_id`
@@ -196,12 +218,11 @@ The search system uses PostgreSQL's `pg_trgm` (trigram) extension for fuzzy text
 ### AI Processing Pipeline
 
 1. User sends photo to bot
-2. Middleware injects database session and OCR reader
-3. OCR extracts text (EasyOCR with configured languages)
-4. Image-to-text model generates description (Z-Image-Turbo)
-5. Combined metadata stored with trigram index
-6. Photo forwarded to configured storage chat(s)
-7. Immediately searchable via inline queries
+2. Image uploaded to S3 storage
+3. Vision API extracts text (OCR) and generates description
+4. Combined metadata stored in PostgreSQL with trigram index
+5. Photo forwarded to configured storage chat(s)
+6. Immediately searchable via inline queries
 
 ## Development
 
@@ -229,10 +250,18 @@ memefinder/
 │   │   └── types.py           # Custom SQLAlchemy types
 │   ├── middlewares/           # Aiogram middlewares
 │   │   ├── session.py         # DB session per request
-│   │   ├── user.py            # User creation/update
-│   │   └── reader.py          # OCR reader injection
+│   │   └── user.py            # User creation/update
+│   ├── storage/               # Storage backends
+│   │   ├── base.py            # Storage interface
+│   │   └── s3.py              # S3-compatible storage
+│   ├── vision/                # Vision API providers
+│   │   ├── base.py            # Provider interface
+│   │   ├── factory.py         # Provider factory
+│   │   ├── prompt.py          # Shared prompts for OCR/description
+│   │   ├── anthropic.py       # Anthropic (Claude) provider
+│   │   ├── gemini.py          # Google Gemini provider
+│   │   └── openai.py          # OpenAI provider
 │   ├── utils/                 # Utility functions
-│   │   ├── reader.py          # OCR model initialization
 │   │   ├── setup.py           # Config loading
 │   │   └── tg.py              # Telegram helpers
 │   ├── config.py              # Pydantic configuration models
@@ -245,7 +274,7 @@ memefinder/
 ├── requirements/
 │   ├── prod.txt              # Production dependencies
 │   └── tools.txt             # Development tools
-├── Dockerfile                # Multi-stage Docker build
+├── Dockerfile                # Docker build
 ├── docker-compose.yaml       # Development environment
 ├── Taskfile.yaml            # Task automation
 └── alembic.ini              # Alembic configuration
@@ -332,35 +361,25 @@ Creates `.git/hooks/pre-commit` that automatically runs checks before commits.
 
 ### Docker Environment
 
-The `docker-compose.yaml` defines three services:
+The `docker-compose.yaml` defines four services:
 
 - **postgres**: PostgreSQL 17 database
   - Default credentials: admin/admin
   - Database name: memes
   - Port 8081 (mapped from 5432)
 
+- **minio**: S3-compatible object storage
+  - Default credentials: minioadmin/minioadmin
+  - API port: 9000
+  - Console port: 9001
+
 - **bot**: Main bot service
-  - GPU access (NVIDIA device 0)
   - Hot-reload with watchfiles
   - Port 8080 (for webhook mode)
 
 - **ipython**: Interactive Python shell
   - Same environment as bot
   - Access to all bot modules
-
-**GPU Requirements:**
-
-The bot requires NVIDIA GPU access for AI inference. Docker Compose configures GPU passthrough:
-
-```yaml
-deploy:
-  resources:
-    reservations:
-      devices:
-        - driver: nvidia
-          device_ids: ['0']
-          capabilities: [gpu, utility, compute]
-```
 
 ## Contributing
 
@@ -416,10 +435,13 @@ SOFTWARE.
 This project is built on top of excellent open-source technologies:
 
 - [aiogram](https://github.com/aiogram/aiogram) - Modern async Telegram bot framework
-- [EasyOCR](https://github.com/JaidedAI/EasyOCR) - Multi-language OCR engine
-- [Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) - Efficient image captioning model by Tongyi
 - [PostgreSQL](https://www.postgresql.org/) - Advanced open-source database
 - PostgreSQL `pg_trgm` extension - Trigram-based text similarity search
 - [SQLAlchemy](https://www.sqlalchemy.org/) - Python SQL toolkit and ORM
-- [PyTorch](https://pytorch.org/) - Deep learning framework
-- [HuggingFace Transformers](https://huggingface.co/transformers/) - State-of-the-art NLP/Vision models
+- [MinIO](https://min.io/) - High-performance S3-compatible object storage
+
+And cloud vision APIs:
+
+- [Google Gemini](https://ai.google.dev/) - Multimodal AI models
+- [Anthropic Claude](https://www.anthropic.com/) - Advanced AI assistant
+- [OpenAI](https://openai.com/) - GPT-4 Vision API
