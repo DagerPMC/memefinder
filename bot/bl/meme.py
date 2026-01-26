@@ -12,6 +12,7 @@ from bot.db.models import (
 )
 from bot.storage.base import StorageBackend
 from bot.vision import get_vision_provider
+from bot.vision.base import VisionError
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +54,22 @@ class MemeFilesProcess(Thread):
         batch_size = 10
         while i < len(self.files):
             files = self.files[i:i + batch_size]
-            files_data = self.portal.call(process_memes_batched, files)
+
+            max_retries = 3
+            files_data = None
+            for attempt in range(max_retries):
+                try:
+                    files_data = self.portal.call(process_memes_batched, files)
+                    break
+                except VisionError:
+                    if attempt == max_retries - 1:
+                        log.exception(f'Vision processing failed after {max_retries} attempts, skipping batch')
+                    else:
+                        log.warning(f'Vision processing attempt {attempt + 1} failed, retrying...')
+
+            if files_data is None:
+                i += batch_size
+                continue
 
             for file_bytes, (ocr, image_to_text) in zip(files, files_data):
                 try:
