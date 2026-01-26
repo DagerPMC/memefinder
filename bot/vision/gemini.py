@@ -70,17 +70,22 @@ class GeminiVisionProvider(VisionProvider):
 
         async with self._semaphore:
             async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    url,
-                    json=body,
-                    params={"key": self.api_key},
-                    headers={"Content-Type": "application/json"},
-                ) as resp:
-                    if resp.status != 200:
-                        error_text = await resp.text()
-                        raise VisionError(f"Gemini API error {resp.status}: {error_text}")
-                    response_data = await resp.json()
-                    return self._parse_response(response_data)
+                while True:
+                    async with session.post(
+                        url,
+                        json=body,
+                        params={"key": self.api_key},
+                        headers={"Content-Type": "application/json"},
+                    ) as resp:
+                        if resp.status == 429:
+                            log.warning("Gemini API rate limited (429), waiting 60 seconds...")
+                            await asyncio.sleep(60)
+                            continue
+                        if resp.status != 200:
+                            error_text = await resp.text()
+                            raise VisionError(f"Gemini API error {resp.status}: {error_text}")
+                        response_data = await resp.json()
+                        return self._parse_response(response_data)
 
     async def analyze_images_batch(
         self, images: list[bytes]
