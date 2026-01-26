@@ -46,7 +46,7 @@ class GeminiVisionProvider(VisionProvider):
             ],
             "generationConfig": {
                 "temperature": 0.1,
-                "maxOutputTokens": 4096,
+                "maxOutputTokens": 1024,
             },
         }
 
@@ -90,6 +90,6 @@ class GeminiVisionProvider(VisionProvider):
 
     async def analyze_images_batch(
         self, images: list[bytes]
-    ) -> list[VisionResult]:
+    ) -> list[VisionResult | Exception]:
         tasks = [self.analyze_image(img) for img in images]
-        return await asyncio.gather(*tasks)
+        return await asyncio.gather(*tasks, return_exceptions=True)

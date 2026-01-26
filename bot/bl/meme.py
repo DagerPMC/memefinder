@@ -13,7 +13,6 @@ from bot.db.models import (
 )
 from bot.storage.base import StorageBackend
 from bot.vision import get_vision_provider
-from bot.vision.base import VisionError
 
 log = logging.getLogger(__name__)
 
@@ -26,10 +25,17 @@ async def process_single_meme(image: bytes) -> tuple[str, str]:
 
 async def process_memes_batched(
     images: t.Iterable[bytes],
-) -> list[tuple[str, str]]:
+) -> list[tuple[str, str] | None]:
     provider = get_vision_provider()
     results = await provider.analyze_images_batch(list(images))
-    return [(r.ocr, r.description) for r in results]
+    output = []
+    for idx, r in enumerate(results):
+        if isinstance(r, Exception):
+            log.error(f'Failed to process image {idx}: {r}')
+            output.append(None)
+        else:
+            output.append((r.ocr, r.description))
+    return output
 
 
 class MemeFilesProcess(Thread):
@@ -38,6 +44,7 @@ class MemeFilesProcess(Thread):
     def __init__(
         self,
         files: t.Sequence[bytes],
+        filenames: t.Sequence[str],
         memegroups: t.Sequence[MemeGroup],
         storage: StorageBackend,
         portal: BlockingPortal,
@@ -45,6 +52,7 @@ class MemeFilesProcess(Thread):
     ):
         Thread.__init__(self)
         self.files = files
+        self.filenames = filenames
         self.memegroups = memegroups
         self.storage = storage
         self.portal = portal
@@ -52,27 +60,18 @@ class MemeFilesProcess(Thread):
 
     def run(self) -> None:
         i = 0
-        batch_size = 5
+        batch_size = 10
         while i < len(self.files):
             files = self.files[i:i + batch_size]
+            filenames = self.filenames[i:i + batch_size]
+            files_data = self.portal.call(process_memes_batched, files)
 
-            max_retries = 3
-            files_data = None
-            for attempt in range(max_retries):
-                try:
-                    files_data = self.portal.call(process_memes_batched, files)
-                    break
-                except VisionError:
-                    if attempt == max_retries - 1:
-                        log.exception(f'Vision processing failed after {max_retries} attempts, skipping batch')
-                    else:
-                        log.warning(f'Vision processing attempt {attempt + 1} failed, retrying...')
+            for file_bytes, filename, data in zip(files, filenames, files_data):
+                if data is None:
+                    log.warning(f'Skipping failed image: {filename}')
+                    continue
 
-            if files_data is None:
-                i += batch_size
-                continue
-
-            for file_bytes, (ocr, image_to_text) in zip(files, files_data):
+                ocr, image_to_text = data
                 try:
                     stored = self.portal.call(
                         self.storage.upload,
@@ -101,5 +100,5 @@ class MemeFilesProcess(Thread):
             i += batch_size
 
             if i < len(self.files):
-                log.info('Waiting 60 seconds before next batch...')
-                time.sleep(60)
+                log.info('Waiting 30 seconds before next batch...')
+                time.sleep(30)

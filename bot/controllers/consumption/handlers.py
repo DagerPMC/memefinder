@@ -118,10 +118,12 @@ async def archive_memegroups_handler(
     await state.set_state(ConsumeArchiveState.waiting)
 
     with ZipFile(archive, 'r') as zf:
-        images = [zf.read(name) for name in zf.namelist()]
+        filenames = zf.namelist()
+        images = [zf.read(name) for name in filenames]
         async with BlockingPortal() as portal:
             thread = MemeFilesProcess(
                 files=images,
+                filenames=filenames,
                 memegroups=memegroups,
                 storage=get_storage(),
                 portal=portal,
