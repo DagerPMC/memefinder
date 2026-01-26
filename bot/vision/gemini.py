@@ -62,6 +62,7 @@ class GeminiVisionProvider(VisionProvider):
                 description=data.get("description", ""),
             )
         except (KeyError, IndexError, json.JSONDecodeError) as e:
+            log.error(f"Failed to parse Gemini response: {response_data}")
             raise VisionError(f"Failed to parse Gemini response: {e}")
 
     async def analyze_image(self, image_data: bytes) -> VisionResult:
