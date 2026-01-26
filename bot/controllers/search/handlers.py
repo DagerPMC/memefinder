@@ -7,6 +7,7 @@ from aiogram.types import (
 
 from bot.db.models import Meme
 from bot.db.session import s
+from bot.storage import get_storage
 
 router = Router()
 
@@ -52,9 +53,10 @@ async def handle_inline_query_search(query: InlineQuery) -> None:
         RESULTS_PER_PAGE + int(query.offset or 0)
     )
 
+    storage = get_storage()
     results = []
     for meme, dist in rows:
-        url = meme.file_id or meme.storage_url
+        url = meme.file_id or await storage.get_url(meme.storage_key)
         if url:
             results.append(InlineQueryResultPhoto(
                 id=str(hash(meme.id)),
