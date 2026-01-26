@@ -1,4 +1,5 @@
 import logging
+import time
 import typing as t
 import uuid
 from threading import Thread
@@ -51,7 +52,7 @@ class MemeFilesProcess(Thread):
 
     def run(self) -> None:
         i = 0
-        batch_size = 10
+        batch_size = 5
         while i < len(self.files):
             files = self.files[i:i + batch_size]
 
@@ -98,3 +99,7 @@ class MemeFilesProcess(Thread):
 
             self.files_processed_count += batch_size
             i += batch_size
+
+            if i < len(self.files):
+                log.info('Waiting 60 seconds before next batch...')
+                time.sleep(60)
